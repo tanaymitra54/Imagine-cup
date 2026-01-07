@@ -1,0 +1,11 @@
+{
+    "name": "smart-attendance-monorepo",
+    "version": "1.0.0",
+    "scripts": {
+        "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix faculty-dashboard\"",
+        "install-all": "npm install && npm install --prefix backend && npm install --prefix faculty-dashboard && npm install --prefix student-app-react-native-legacy"
+    },
+    "devDependencies": {
+        "concurrently": "^8.2.2"
+    }
+}

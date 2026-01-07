@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SmartAttendanceStudent</string>
+    <string name="login_title">Student Login</string>
+    <string name="student_id_hint">Enter Student ID</string>
+    <string name="login_button">Login</string>
+    <string name="scan_title">Scan QR Code</string>
+    <string name="permission_required">Camera and Location permissions are required to mark attendance.</string>
+    <string name="grant_permission">Grant Permissions</string>
+</resources>

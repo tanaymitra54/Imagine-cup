@@ -1,0 +1,13 @@
+node_modules/
+**/node_modules/
+.env
+**/.env*
+.next/
+**/.next/
+dist/
+build/
+**/build/
+*.log
+.expo/
+android/app/build/
+ios/Pods/
