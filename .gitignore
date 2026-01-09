@@ -11,3 +11,22 @@ build/
 .expo/
 android/app/build/
 ios/Pods/
+
+# OS files
+.DS_Store
+**/.DS_Store
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Gradle cache
+.gradle/
+**/.gradle/
+*.lock
+
+# Android build files
+**/app/build/
+**/build/
+local.properties
