@@ -5,17 +5,32 @@ const { markAttendance, getStudentAttendance, getClassAttendance } = require('..
  */
 async function mark(req, res) {
     try {
-        console.log('Received attendance request:', JSON.stringify(req.body, null, 2));
+        console.log('=== Attendance Mark Request ===');
+        console.log('Headers:', JSON.stringify(req.headers, null, 2));
+        console.log('Body:', JSON.stringify(req.body, null, 2));
+        console.log('Body type:', typeof req.body);
+        console.log('Body keys:', Object.keys(req.body || {}));
+        
         const { qrToken, sessionId, studentId, deviceId } = req.body;
 
         // Validate required fields
         if (!qrToken || !sessionId || !studentId || !deviceId) {
-            console.log('Missing fields - qrToken:', !!qrToken, 'sessionId:', !!sessionId, 'studentId:', !!studentId, 'deviceId:', !!deviceId);
+            const missing = [];
+            if (!qrToken) missing.push('qrToken');
+            if (!sessionId) missing.push('sessionId');
+            if (!studentId) missing.push('studentId');
+            if (!deviceId) missing.push('deviceId');
+            
+            console.log('❌ Missing required fields:', missing.join(', '));
+            console.log('Values received - qrToken:', !!qrToken, 'sessionId:', !!sessionId, 'studentId:', !!studentId, 'deviceId:', !!deviceId);
+            
             return res.status(400).json({
                 success: false,
-                error: 'Missing required fields: qrToken, sessionId, studentId, deviceId',
+                error: `Missing required fields: ${missing.join(', ')}`,
             });
         }
+        
+        console.log('✅ All required fields present');
 
         const result = await markAttendance({
             qrToken,

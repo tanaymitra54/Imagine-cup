@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const { startNgrok, getNgrokUrl } = require('./utils/ngrok');
 
 // Try to initialize Firebase (but don't crash if it fails)
 try {
@@ -21,10 +22,17 @@ const studentController = require('./controllers/studentController');
 const { initializeSheet } = require('./config/googleSheets');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
+
+// CORS configuration
+const corsOptions = {
+    origin: '*', // Allow all origins for development
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+};
 
 // Middleware
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // Request logging
@@ -41,6 +49,25 @@ app.get('/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Get ngrok URL endpoint (for easy configuration)
+app.get('/api/ngrok-url', (req, res) => {
+    const ngrokUrl = getNgrokUrl();
+    if (ngrokUrl) {
+        res.json({ 
+            success: true, 
+            ngrokUrl: ngrokUrl,
+            apiUrl: `${ngrokUrl}/api`,
+            message: 'Use this URL in your Android app and faculty dashboard'
+        });
+    } else {
+        res.json({ 
+            success: false, 
+            message: 'Ngrok tunnel not active. Start the server with USE_NGROK=true to enable.',
+            localUrl: `http://localhost:${PORT}`
+        });
+    }
+});
+
 // ============================================
 // Session Routes (QR Code Management)
 // ============================================
@@ -48,6 +75,11 @@ app.post('/api/session/start', sessionController.startSession);
 app.get('/api/session/:classId/qr', sessionController.getSession);
 app.post('/api/session/refresh', sessionController.refreshQRCode);
 app.post('/api/session/stop', sessionController.stopSession);
+
+// ============================================
+// Attendance Routes
+// ============================================
+app.post('/api/attendance/mark', attendanceController.mark);
 app.post('/api/session/cleanup', sessionController.cleanup);
 
 // ============================================
@@ -96,8 +128,8 @@ app.use((req, res) => {
 });
 
 // Start server
-app.listen(PORT, async () => {
-    console.log(`🚀 Smart Attendance API running on http://localhost:${PORT}`);
+const server = app.listen(PORT, '0.0.0.0', async () => {
+    console.log(`🚀 Smart Attendance API running on http://0.0.0.0:${PORT}`);
     console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
 
     // Initialize Google Sheets headers
@@ -105,6 +137,34 @@ app.listen(PORT, async () => {
         await initializeSheet();
     } catch (error) {
         console.log('⚠️  Google Sheets not configured - will skip sheet logging');
+    }
+
+    // Start ngrok if enabled
+    if (process.env.USE_NGROK === 'true' || process.env.USE_NGROK === '1') {
+        try {
+            const ngrokUrl = await startNgrok(PORT);
+            console.log(`\n📱 Configure your apps with this URL: ${ngrokUrl}/api`);
+            console.log(`🔗 Get the URL anytime: GET /api/ngrok-url\n`);
+        } catch (error) {
+            console.log('⚠️  Ngrok failed to start, but server is running locally');
+            console.log('   You can still access the API at http://localhost:' + PORT);
+        }
+    } else {
+        console.log(`\n💡 To enable ngrok for cross-network access, set USE_NGROK=true in .env`);
+        console.log(`   Then restart the server and use the ngrok URL in your apps\n`);
+    }
+});
+
+// Handle server errors (e.g., port already in use)
+server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+        console.error(`❌ Port ${PORT} is already in use.`);
+        console.error(`   Please stop the process using port ${PORT} or change the PORT in .env`);
+        console.error(`   To find the process: lsof -ti:${PORT}`);
+        process.exit(1);
+    } else {
+        console.error('❌ Server error:', error);
+        process.exit(1);
     }
 });
 

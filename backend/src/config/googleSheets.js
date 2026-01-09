@@ -31,7 +31,7 @@ async function appendAttendanceToSheet(record) {
 
         await sheets.spreadsheets.values.append({
             spreadsheetId,
-            range: 'Attendance!A:G',
+            range: `'Attendance'!A2`,
             valueInputOption: 'USER_ENTERED',
             requestBody: { values },
         });
@@ -51,7 +51,7 @@ async function initializeSheet() {
     try {
         const response = await sheets.spreadsheets.values.get({
             spreadsheetId,
-            range: 'Attendance!A1:G1',
+            range: `'Attendance'!A1:G1`,
         });
 
         if (!response.data.values || response.data.values.length === 0) {
@@ -67,7 +67,7 @@ async function initializeSheet() {
 
             await sheets.spreadsheets.values.update({
                 spreadsheetId,
-                range: 'Attendance!A1:G1',
+                range: `'Attendance'!A1:G1`,
                 valueInputOption: 'USER_ENTERED',
                 requestBody: { values: headers },
             });

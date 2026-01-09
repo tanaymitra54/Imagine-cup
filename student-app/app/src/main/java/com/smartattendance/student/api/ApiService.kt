@@ -1,9 +1,12 @@
 package com.smartattendance.student.api
 
+import android.content.Context
 import retrofit2.Retrofit
+import retrofit2.Response
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
+import com.smartattendance.student.utils.PreferencesHelper
 
 // Data classes
 data class AttendanceRequest(
@@ -29,19 +32,51 @@ data class AttendanceData(
 // API Interface
 interface ApiService {
     @POST("attendance/mark")
-    suspend fun markAttendance(@Body request: AttendanceRequest): AttendanceResponse
+    suspend fun markAttendance(@Body request: AttendanceRequest): Response<AttendanceResponse>
 }
 
-// Singleton API Client
+// API Client with dynamic base URL
 object ApiClient {
-    // REPLACE WITH YOUR INTERNAL IP
-    private const val BASE_URL = "http://10.92.76.125:5001/api/"
-
-    val service: ApiService by lazy {
-        Retrofit.Builder()
-            .baseUrl(BASE_URL)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ApiService::class.java)
+    private var retrofit: Retrofit? = null
+    private var serviceInstance: ApiService? = null
+    
+    /**
+     * Get or create the API service with the current base URL from preferences
+     * @param context Application context to access SharedPreferences
+     */
+    fun getService(context: Context): ApiService {
+        var baseUrl = PreferencesHelper.getApiUrl(context)
+        
+        // Retrofit requires base URL to end with a trailing slash
+        if (!baseUrl.endsWith("/")) {
+            baseUrl += "/"
+        }
+        
+        // Recreate service if URL changed or not initialized
+        val currentRetrofit = retrofit
+        if (currentRetrofit == null || currentRetrofit.baseUrl().toString() != baseUrl) {
+            retrofit = Retrofit.Builder()
+                .baseUrl(baseUrl)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+            serviceInstance = retrofit!!.create(ApiService::class.java)
+        }
+        
+        return serviceInstance!!
+    }
+    
+    /**
+     * Reset the service (useful when URL is updated)
+     */
+    fun reset() {
+        retrofit = null
+        serviceInstance = null
+    }
+    
+    /**
+     * Get current base URL (for debugging)
+     */
+    fun getCurrentBaseUrl(context: Context): String {
+        return PreferencesHelper.getApiUrl(context)
     }
 }

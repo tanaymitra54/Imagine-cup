@@ -124,18 +124,19 @@ class ScanActivity : AppCompatActivity() {
                 val deviceId = DeviceUtils.getDeviceId(applicationContext)
                 val request = AttendanceRequest(token, sessionId, studentId, deviceId)
 
-                val response = ApiClient.service.markAttendance(request)
+                val response = ApiClient.getService(applicationContext).markAttendance(request)
+                val responseBody = response.body()
 
                 withContext(Dispatchers.Main) {
-                    if (response.success) {
+                    if (response.isSuccessful && responseBody?.success == true) {
                         val info = buildString {
                             append("Attendance Marked!")
-                            response.data?.className?.let { append("\nClass: $it") }
-                            response.data?.timestamp?.let { append("\nTime: $it") }
+                            responseBody.data?.className?.let { append("\nClass: $it") }
+                            responseBody.data?.timestamp?.let { append("\nTime: $it") }
                         }
                         showSuccess(info)
                     } else {
-                        showError(response.error ?: "Failed to mark attendance")
+                        showError(responseBody?.error ?: "Failed to mark attendance: ${response.code()}")
                     }
                 }
             } catch (e: HttpException) {
@@ -149,25 +150,48 @@ class ScanActivity : AppCompatActivity() {
                     val errorResponse = e.response()?.errorBody()?.string()
                     Log.e(TAG, "Error response body: $errorResponse")
                     if (errorResponse != null) {
-                        val errorJson = JSONObject(errorResponse)
-                        errorBody = errorJson.optString("error", errorResponse)
+                        try {
+                            val errorJson = JSONObject(errorResponse)
+                            errorBody = errorJson.optString("error", errorJson.optString("message", errorResponse))
+                        } catch (jsonEx: Exception) {
+                            // If not JSON, use the raw response
+                            errorBody = errorResponse
+                        }
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Failed to parse error response", ex)
+                    errorBody = "Failed to parse error: ${ex.message}"
                 }
                 
                 withContext(Dispatchers.Main) {
                     val errorMessage = when (e.code()) {
                         400 -> {
-                            "Bad Request (400):\n$errorBody\n\nPlease check:\n" +
-                            "- All fields are filled correctly\n" +
-                            "- QR code is valid and not expired"
+                            when {
+                                errorBody.contains("Missing required fields") -> {
+                                    "Missing Information:\n$errorBody\n\nPlease make sure:\n- Student ID is entered\n- QR code is scanned correctly"
+                                }
+                                errorBody.contains("Session not found") -> {
+                                    "QR Code Error:\n$errorBody\n\nPlease:\n- Scan a fresh QR code\n- Make sure the session is active"
+                                }
+                                errorBody.contains("expired") -> {
+                                    "QR Code Expired:\n$errorBody\n\nPlease scan a new QR code from the faculty dashboard."
+                                }
+                                errorBody.contains("already marked") -> {
+                                    "Attendance Already Marked:\n$errorBody"
+                                }
+                                errorBody.contains("Invalid QR token") -> {
+                                    "Invalid QR Code:\n$errorBody\n\nPlease scan a valid QR code."
+                                }
+                                else -> {
+                                    "Bad Request (400):\n$errorBody\n\nPlease check:\n- QR code is valid and not expired\n- All information is correct"
+                                }
+                            }
                         }
                         404 -> {
                             "Endpoint not found (404). Check if the API URL is correct."
                         }
                         500 -> {
-                            "Server error (500): $errorBody"
+                            "Server error (500): $errorBody\n\nPlease try again or contact support."
                         }
                         else -> "HTTP Error ${e.code()}: $errorBody"
                     }
@@ -180,17 +204,18 @@ class ScanActivity : AppCompatActivity() {
                 e.printStackTrace()
                 
                 withContext(Dispatchers.Main) {
+                    val currentUrl = ApiClient.getCurrentBaseUrl(applicationContext)
                     val errorMessage = when {
                         e.message?.contains("Unable to resolve host") == true -> {
-                            "Network error: Cannot reach server. Check your internet connection and API URL: http://10.92.76.125:5001"
+                            "Network error: Cannot reach server.\n\nCurrent API URL: $currentUrl\n\nCheck:\n- Your internet connection\n- The API URL in settings\n- Backend server is running"
                         }
                         e.message?.contains("SocketTimeoutException") == true -> {
-                            "Request timeout. Check your internet connection."
+                            "Request timeout. Check your internet connection.\n\nCurrent API URL: $currentUrl"
                         }
                         e.message?.contains("ConnectException") == true -> {
-                            "Cannot connect to server. Make sure the backend is running at http://10.92.76.125:5001"
+                            "Cannot connect to server.\n\nCurrent API URL: $currentUrl\n\nMake sure:\n- Backend server is running\n- URL is correct in settings"
                         }
-                        else -> "Error: ${e.message ?: e.toString()}\n\nCheck logs for details."
+                        else -> "Error: ${e.message ?: e.toString()}\n\nCurrent API URL: $currentUrl\n\nCheck logs for details."
                     }
                     showError(errorMessage)
                 }
